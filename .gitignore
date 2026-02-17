@@ -1,0 +1,17 @@
+# Credentials - NEVER commit
+*.pickle
+token.json
+credentials.json
+
+# Environment
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp

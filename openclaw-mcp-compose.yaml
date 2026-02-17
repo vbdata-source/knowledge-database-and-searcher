@@ -1,0 +1,70 @@
+# ============================================================
+# OpenClaw mit MCP Integration - Docker Compose für Coolify
+# ============================================================
+# Füge dies zu deiner bestehenden OpenClaw Compose hinzu
+# oder ersetze sie komplett
+# ============================================================
+
+networks:
+  openclaw-mcp:
+    external: true
+    name: openclaw-mcp-net
+
+volumes:
+  openclaw-data:
+    driver: local
+  google-credentials:
+    driver: local
+
+services:
+  openclaw:
+    # Wenn du ein Custom Image hast:
+    # image: ghcr.io/YOUR_USER/openclaw-custom:latest
+    # Oder build:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: openclaw
+    restart: unless-stopped
+    networks:
+      - openclaw-mcp
+    ports:
+      - "18789:18789"
+      - "3978:3978"  # MS Teams (falls verwendet)
+    environment:
+      # Required
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      
+      # Optional
+      - OPENCLAW_GATEWAY_TOKEN=${OPENCLAW_GATEWAY_TOKEN}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - OPENCLAW_GATEWAY_URL=${OPENCLAW_GATEWAY_URL:-ws://localhost:18789}
+      
+      # Google Workspace (falls konfiguriert)
+      - GW_CREDENTIALS_DIR=/home/node/.config/google-workspace
+      
+      # Version anzeigen
+      - OPENCLAW_VERSION=${OPENCLAW_VERSION:-2026.2.15}
+      
+      # mcporter config location
+      - MCPORTER_CONFIG=/home/node/.config/mcporter/config.json
+    volumes:
+      # OpenClaw Daten
+      - openclaw-data:/home/node/.openclaw
+      
+      # Google Credentials (optional)
+      - google-credentials:/home/node/.config/google-workspace
+      
+      # Workspace (optional, für lokale Dateien)
+      # - ./workspace:/home/node/.openclaw/workspace
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:18789/health", "||", "exit", "1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"

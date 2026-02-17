@@ -1,0 +1,112 @@
+# ============================================================
+# JET Knowledge Hub - Docker Compose für Coolify
+# ============================================================
+# ÄNDERUNGEN:
+# - Externes Netzwerk "openclaw-mcp-net" hinzugefügt
+# - graphiti-mcp und searxng-mcp sind jetzt im shared network
+# ============================================================
+
+networks:
+  jet-knowledge:
+    driver: bridge
+  openclaw-mcp:
+    external: true
+    name: openclaw-mcp-net
+
+volumes:
+  falkordb-data:
+    driver: local
+  searxng-data:
+    driver: local
+
+services:
+  falkordb:
+    image: 'falkordb/falkordb:latest'
+    container_name: jet-falkordb
+    restart: unless-stopped
+    networks:
+      - jet-knowledge
+    expose:
+      - '6379'
+    ports:
+      - '3000:3000'
+    volumes:
+      - 'falkordb-data:/data'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  graphiti-mcp:
+    image: 'zepai/knowledge-graph-mcp:latest'
+    container_name: jet-graphiti-mcp
+    restart: unless-stopped
+    depends_on:
+      falkordb:
+        condition: service_healthy
+    networks:
+      - jet-knowledge
+      - openclaw-mcp  # ← Shared network für OpenClaw
+    ports:
+      - '8001:8000'
+    volumes:
+      - '/data/coolify/jet-knowledge-hub/config.yaml:/app/mcp/config/config.yaml:ro'
+    environment:
+      - 'ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}'
+      - 'VOYAGE_API_KEY=${VOYAGE_API_KEY:-}'
+      - 'OPENAI_API_KEY=${OPENAI_API_KEY:-}'
+      - 'FALKORDB_URI=redis://falkordb:6379'
+      - FALKORDB_PASSWORD=
+      - FALKORDB_DATABASE=jet_knowledge
+      - 'GRAPHITI_GROUP_ID=${GRAPHITI_GROUP_ID:-jet_projekt}'
+      - GRAPHITI_TELEMETRY_ENABLED=false
+      - 'SEMAPHORE_LIMIT=${SEMAPHORE_LIMIT:-5}'
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:8000/health']
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  searxng:
+    image: 'searxng/searxng:latest'
+    container_name: jet-searxng
+    restart: unless-stopped
+    networks:
+      - jet-knowledge
+    expose:
+      - '8080'
+    volumes:
+      - 'searxng-data:/etc/searxng'
+    environment:
+      - 'BASE_URL=http://searxng:8080/'
+      - 'INSTANCE_NAME=JET Search'
+    healthcheck:
+      test: ['CMD', 'wget', '--spider', '-q', 'http://localhost:8080/healthz']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  searxng-mcp:
+    image: 'isokoliuk/mcp-searxng:latest'
+    container_name: jet-searxng-mcp
+    restart: unless-stopped
+    depends_on:
+      searxng:
+        condition: service_healthy
+    networks:
+      - jet-knowledge
+      - openclaw-mcp  # ← Shared network für OpenClaw
+    ports:
+      - '8081:3000'
+    environment:
+      - 'SEARXNG_URL=http://searxng:8080'
+      - MCP_HTTP_PORT=3000
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:3000/health']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s

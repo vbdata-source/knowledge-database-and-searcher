@@ -1,0 +1,24 @@
+{
+  "servers": {
+    "graphiti": {
+      "url": "http://jet-graphiti-mcp:8000",
+      "description": "JET Knowledge Graph - GAP-Konzepte, Schnittstellen, Systeme, Findings",
+      "metadata": {
+        "project": "JET Tankstellen POS",
+        "database": "FalkorDB",
+        "group_id": "jet_projekt"
+      }
+    },
+    "searxng": {
+      "url": "http://jet-searxng-mcp:3000",
+      "description": "SearXNG Web-Suche",
+      "metadata": {
+        "type": "search"
+      }
+    }
+  },
+  "defaults": {
+    "timeout": 30000,
+    "retries": 3
+  }
+}
